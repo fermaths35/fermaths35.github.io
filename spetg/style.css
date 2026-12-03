@@ -1,30 +1,29 @@
-/* Feuille de style des pages de cours : thème « cahier à petits carreaux » */
+/* Feuille de style des pages de cours : look moderne, épuré */
 
 :root {
-  --papier: #fbfbf8;
-  --encre: #1b2540;
-  --encre-douce: #5b6479;
-  --lien: #1f4fb4;
-  --lien-survol: #0f2f7a;
-  --marge: #d1495b;
-  --trait: rgba(60, 90, 170, 0.09);
-  --trait-fort: rgba(60, 90, 170, 0.16);
-  --filet: rgba(27, 37, 64, 0.18);
-  --titre: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --texte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fond: #f3f4f9;
+  --bandeau: #262a6b;
+  --panneau: #ffffff;
+  --encre: #1a1d33;
+  --encre-douce: #6b7088;
+  --accent: #4a3fd8;
+  --accent-teinte: #ecebff;
+  --bordure: #e1e3ef;
+  --ombre: 0 1px 2px rgba(26, 29, 51, 0.04), 0 8px 24px rgba(26, 29, 51, 0.06);
+  --police: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --papier: #161b2b;
-    --encre: #e8ebf4;
-    --encre-douce: #9aa3bb;
-    --lien: #8db0ff;
-    --lien-survol: #c3d5ff;
-    --marge: #e0667a;
-    --trait: rgba(140, 170, 255, 0.07);
-    --trait-fort: rgba(140, 170, 255, 0.13);
-    --filet: rgba(232, 235, 244, 0.2);
+    --fond: #0f1120;
+    --bandeau: #1a1d4a;
+    --panneau: #181b30;
+    --encre: #eceefb;
+    --encre-douce: #9aa0bd;
+    --accent: #a9a3ff;
+    --accent-teinte: #262a52;
+    --bordure: #2a2e4a;
+    --ombre: none;
   }
 }
 
@@ -35,126 +34,114 @@
 }
 
 html {
-  background-color: var(--papier);
-  color: var(--encre);
-  font-family: var(--texte);
+  font-family: var(--police);
   font-size: 100%;
   line-height: 1.6;
+  color: var(--encre);
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  padding: 2.5rem 1.25rem 4rem;
-  /* petits carreaux : lignes fines tous les 8 px, plus marquées tous les 32 px */
-  background-image:
-    linear-gradient(var(--trait-fort) 1px, transparent 1px),
-    linear-gradient(90deg, var(--trait-fort) 1px, transparent 1px),
-    linear-gradient(var(--trait) 1px, transparent 1px),
-    linear-gradient(90deg, var(--trait) 1px, transparent 1px);
-  background-size: 32px 32px, 32px 32px, 8px 8px, 8px 8px;
+  padding: 3.5rem 1.25rem 4rem;
+  background:
+    linear-gradient(var(--bandeau), var(--bandeau)) top / 100% 13rem no-repeat,
+    var(--fond);
 }
 
-/* Colonne de lecture avec la marge rouge du cahier */
 main {
-  max-width: 42rem;
+  max-width: 44rem;
   margin: 0 auto;
-  padding-left: 1.75rem;
-  border-left: 2px solid var(--marge);
-}
-
-h1,
-h2 {
-  font-family: var(--titre);
-  font-weight: 600;
-  color: var(--encre);
 }
 
 h1 {
-  margin: 0 0 2.5rem;
-  font-size: clamp(1.9rem, 5vw, 2.6rem);
+  margin: 0 0 3.5rem;
+  color: #fff;
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 800;
   line-height: 1.15;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
 h2 {
-  margin: 2.75rem 0 0.75rem;
-  padding-bottom: 0.35rem;
-  font-size: 1.4rem;
-  line-height: 1.25;
-  border-bottom: 2px solid var(--encre);
+  margin: 2.25rem 0 0.75rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  color: var(--encre);
 }
 
-/* Listes en lignes séparées */
+/* Chaque liste est un panneau */
 ul {
   margin: 0;
-  padding: 0;
+  padding: 0.35rem;
   list-style: none;
+  background: var(--panneau);
+  border: 1px solid var(--bordure);
+  border-radius: 14px;
+  box-shadow: var(--ombre);
 }
 
 li {
-  padding: 0.55rem 0;
-  border-bottom: 1px dotted var(--filet);
+  padding: 0.65rem 0.85rem;
+  border-radius: 9px;
 }
 
-li:last-child {
-  border-bottom: 0;
+li:hover {
+  background: var(--accent-teinte);
 }
 
-/* Liens */
 a {
-  color: var(--lien);
+  color: var(--accent);
   font-weight: 600;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  text-decoration: none;
+  border-bottom: 1.5px solid transparent;
 }
 
 a:hover {
-  color: var(--lien-survol);
-  text-decoration-thickness: 2px;
+  border-bottom-color: currentColor;
 }
 
 a:focus-visible {
-  outline: 3px solid var(--lien);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: 4px;
 }
 
-/* Indique qu'un lien ouvre un PDF */
+/* Pastille « PDF » */
 a[href$=".pdf"]::after {
   content: "PDF";
-  margin-left: 0.45em;
-  padding: 0.05em 0.4em;
-  border: 1px solid currentColor;
-  border-radius: 3px;
-  font-size: 0.65em;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  vertical-align: 0.15em;
-  text-decoration: none;
   display: inline-block;
+  margin-left: 0.5em;
+  padding: 0.1em 0.5em;
+  border-radius: 999px;
+  background: var(--accent-teinte);
+  color: var(--accent);
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: 0.1em;
 }
 
-/* Dates : discrètes, à la suite du lien */
+li:hover a[href$=".pdf"]::after {
+  background: var(--panneau);
+}
+
 time {
   color: var(--encre-douce);
+  font-size: 0.92em;
   white-space: nowrap;
 }
 
-/* Élément pas encore publié */
 .a-venir {
   color: var(--encre-douce);
 }
 
 @media (max-width: 30rem) {
   body {
-    padding: 1.5rem 0.75rem 3rem;
-  }
-
-  main {
-    padding-left: 1rem;
+    padding: 2.25rem 0.75rem 3rem;
   }
 }
 
@@ -162,5 +149,14 @@ time {
   body {
     background: none;
     padding: 0;
+  }
+
+  h1 {
+    color: #000;
+  }
+
+  ul {
+    border: 0;
+    box-shadow: none;
   }
 }
