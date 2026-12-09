@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Le Compte est Bon</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    min-height:100vh;
+    background: radial-gradient(circle at top,#091096,#0e0e0e);
+    font-family:Arial, Helvetica, sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    color:white;
+}
+
+.game{
+    width:1200px;
+    max-width:95%;
+}
+
+.header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:20px;
+}
+
+.logo{
+    font-size:42px;
+    font-weight:900;
+    text-transform:uppercase;
+    letter-spacing:2px;
+}
+
+.timer{
+    width:120px;
+    height:120px;
+    border-radius:50%;
+    border:4px solid white;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:42px;
+    font-weight:bold;
+    background:#11164b;
+    transition:background .3s, border-color .3s;
+}
+
+/* chrono dans les 10 dernières secondes */
+.timer.urgent{
+    background:#8b0000;
+    border-color:#ff5555;
+}
+
+.subtitle{
+    text-align:center;
+    font-size:22px;
+    margin-bottom:30px;
+    letter-spacing:2px;
+}
+
+/* zone plaques + cible */
+.game-row{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:40px;
+    margin-bottom:40px;
+    flex-wrap:wrap;
+}
+
+/* plaques */
+.board{
+    display:flex;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:10px;
+    max-width:700px;
+    min-height:100px;
+}
+
+.tile{
+    width:100px;
+    height:100px;
+    background:radial-gradient(circle at 30% 30%, #fff 25%, #eee 75%);
+    color:black;
+    border-radius:12px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:34px;
+    font-weight:900;
+    box-shadow:0 5px 20px rgba(0,0,0,.4);
+    animation:flip .4s ease;
+}
+
+/* cible à droite */
+.target{
+    width:160px;
+    height:120px;
+    border-radius:12px;
+    background:#11164b;
+    border:4px solid white;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:42px;
+    font-weight:bold;
+}
+
+.controls{
+    display:flex;
+    justify-content:center;
+    gap:20px;
+    flex-wrap:wrap;
+}
+
+button{
+    padding:15px 30px;
+    border:none;
+    border-radius:8px;
+    background:gold;
+    color:#003399;
+    font-size:18px;
+    font-weight:bold;
+    cursor:pointer;
+    transition:.2s;
+}
+
+button:hover{
+    transform:translateY(-2px);
+}
+
+/* panneau solution */
+.solution{
+    display:none;
+    max-width:700px;
+    margin:30px auto 0;
+    padding:20px 30px;
+    background:rgba(17,22,75,.9);
+    border:3px solid gold;
+    border-radius:12px;
+    font-size:22px;
+    line-height:1.7;
+    text-align:center;
+}
+
+.solution.visible{
+    display:block;
+}
+
+.solution .verdict{
+    font-weight:bold;
+    color:gold;
+    margin-bottom:10px;
+}
+
+.solution .step{
+    font-size:26px;
+    font-weight:bold;
+}
+
+@keyframes flip{
+    from{
+        transform:rotateY(180deg) scale(.5);
+        opacity:0;
+    }
+
+    to{
+        transform:rotateY(0) scale(1);
+        opacity:1;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+    <div class="header">
+
+        <div class="logo">
+            Le Compte est Bon
+        </div>
+
+        <div class="timer" id="timer">
+            40
+        </div>
+
+    </div>
+
+    <div class="subtitle">
+        UTILISEZ LES 6 PLAQUES POUR ATTEINDRE LE NOMBRE CIBLE
+    </div>
+
+    <!-- plaques + cible -->
+    <div class="game-row">
+
+        <div class="board" id="board"></div>
+
+        <div class="target" id="target">
+            ---
+        </div>
+
+    </div>
+
+    <div class="controls">
+
+        <button onclick="newGame()">
+            Nouveau tirage
+        </button>
+
+        <button id="solveBtn" onclick="showSolution()">
+            Solution
+        </button>
+
+    </div>
+
+    <div class="solution" id="solution"></div>
+
+</div>
+
+<!-- Lecteur audio invisible -->
+<audio id="music" preload="auto"></audio>
+
+
+<script>
+
+const deck = [
+    1,1,2,2,3,3,4,4,5,5,
+    6,6,7,7,8,8,9,9,10,10,
+    25,50,75,100
+];
+
+const DURATION = 40;
+
+let interval = null;        // chrono
+let pendingTimeouts = [];   // animations du tirage en cours (annulables)
+let timerRunning = false;   // vrai tant que le chrono tourne
+
+
+/* =========================================================
+   MUSIQUE
+   ========================================================= */
+
+const music = document.getElementById("music");
+
+// Si le navigateur bloque la lecture automatique (cas du 1er tirage
+// au chargement de la page), on relance la musique au premier clic/touche.
+function retryMusicOnInteraction(){
+
+    const retry = () => {
+
+        document.removeEventListener("click", retry);
+        document.removeEventListener("keydown", retry);
+
+        // Seulement si le chrono tourne encore
+        if(timerRunning){
+            music.play().catch(() => {});
+        }
+    };
+
+    document.addEventListener("click", retry, { once:true });
+    document.addEventListener("keydown", retry, { once:true });
+}
+
+
+function playRandomMusic(){
+
+    // Choisit aléatoirement musiquechiffre1 ou musiquechiffre2
+    const number = Math.floor(Math.random() * 2) + 1;
+
+    music.src = "musiquechiffre" + number + ".mp3";
+
+    // Repart du début
+    music.currentTime = 0;
+
+    // Lance la musique
+    music.play().catch(error => {
+        console.log("Lecture audio impossible :", error);
+        retryMusicOnInteraction();
+    });
+}
+
+
+function stopMusic(){
+
+    music.pause();
+    music.currentTime = 0;
+}
+
+
+/* =========================================================
+   TIRAGE
+   ========================================================= */
+
+function drawFromDeck(bag){
+
+    const i = Math.floor(Math.random() * bag.length);
+
+    return bag.splice(i,1)[0];
+}
+
+
+function shuffle(array){
+
+    for(let i=array.length-1;i>0;i--){
+
+        const j=Math.floor(Math.random()*(i+1));
+
+        [array[i],array[j]]=[array[j],array[i]];
+    }
+
+    return array;
+}
+
+
+function generateTarget(){
+
+    return Math.floor(Math.random()*900)+100;
+}
+
+
+function createGame(){
+
+    const bag = [...deck];
+    const result = [];
+
+    for(let i=0;i<6;i++){
+
+        result.push(drawFromDeck(bag));
+    }
+
+    return shuffle(result);
+}
+
+
+/* =========================================================
+   CHRONO
+   ========================================================= */
+
+const timerEl = document.getElementById("timer");
+
+function setTimerDisplay(value){
+
+    timerEl.textContent = value;
+    timerEl.classList.toggle("urgent", value <= 10 && value > 0);
+}
+
+
+function stopTimer(){
+
+    clearInterval(interval);
+    interval = null;
+    timerRunning = false;
+}
+
+
+function startTimer(){
+
+    stopTimer();
+
+    let value = DURATION;
+
+    setTimerDisplay(value);
+
+    timerRunning = true;
+
+    // Lance une musique aléatoire
+    playRandomMusic();
+
+    interval = setInterval(()=>{
+
+        value--;
+
+        setTimerDisplay(Math.max(value, 0));
+
+        if(value <= 0){
+
+            stopTimer();
+
+            // La musique continue jusqu'à sa fin naturelle
+        }
+
+    },1000);
+}
+
+
+/* =========================================================
+   AFFICHAGE
+   ========================================================= */
+
+// Programme une action et garde son identifiant pour pouvoir l'annuler
+function schedule(fn, delay){
+
+    pendingTimeouts.push(setTimeout(fn, delay));
+}
+
+
+function cancelPendingDraw(){
+
+    pendingTimeouts.forEach(clearTimeout);
+    pendingTimeouts = [];
+}
+
+
+function render(){
+
+    const board = document.getElementById("board");
+
+    board.innerHTML = "";
+
+    // Tirage non disponible tant que l'animation n'est pas terminée
+    currentGame = null;
+    hideSolution();
+
+    document.getElementById("target").textContent = "---";
+
+    setTimerDisplay(DURATION);
+
+
+    const numbers = createGame();
+
+    const target = generateTarget();
+
+
+    numbers.forEach((num,index)=>{
+
+        schedule(()=>{
+
+            const tile = document.createElement("div");
+
+            tile.className = "tile";
+
+            tile.textContent = num;
+
+            board.appendChild(tile);
+
+
+            if(index === numbers.length - 1){
+
+                schedule(()=>{
+
+                    // Affiche la cible
+                    document.getElementById("target").textContent = target;
+
+                    // Mémorise le tirage pour le solveur
+                    currentGame = { numbers, target };
+
+                    // Démarre le chrono ET la musique
+                    startTimer();
+
+                },600);
+
+            }
+
+        }, index * 700);
+
+    });
+}
+
+
+/* =========================================================
+   NOUVEAU TIRAGE
+   ========================================================= */
+
+function newGame(){
+
+    // Annule l'animation du tirage en cours (s'il y en a un)
+    cancelPendingDraw();
+
+    // Arrête le chrono et la musique du tirage précédent
+    stopTimer();
+    stopMusic();
+
+    render();
+}
+
+
+/* =========================================================
+   SOLVEUR
+   ========================================================= */
+
+let currentGame = null;   // { numbers, target } une fois le tirage affiché
+
+const solutionEl = document.getElementById("solution");
+
+
+function hideSolution(){
+
+    solutionEl.classList.remove("visible");
+    solutionEl.innerHTML = "";
+}
+
+
+// Cherche le compte exact (avec le moins d'opérations possible)
+// ou, à défaut, le résultat le plus proche de la cible.
+// Règles : + − × ÷, résultats intermédiaires entiers strictement positifs.
+function solve(numbers, target){
+
+    const best = { diff: Infinity, steps: [], value: null };
+    const seen = new Set();
+
+    function consider(value, steps){
+
+        const diff = Math.abs(value - target);
+
+        if(diff < best.diff || (diff === best.diff && steps.length < best.steps.length)){
+
+            best.diff = diff;
+            best.steps = steps;
+            best.value = value;
+        }
+    }
+
+    // Une plaque seule peut déjà être la meilleure approche
+    numbers.forEach(n => consider(n, []));
+
+    function dfs(list, steps){
+
+        const key = list.slice().sort((a,b)=>a-b).join(",");
+
+        if(seen.has(key)) return;
+
+        seen.add(key);
+
+        for(let i=0;i<list.length;i++){
+
+            for(let j=i+1;j<list.length;j++){
+
+                const a = Math.max(list[i], list[j]);
+                const b = Math.min(list[i], list[j]);
+
+                const rest = list.filter((_,k) => k!==i && k!==j);
+
+                const options = [];
+
+                options.push([a+b, a + " + " + b]);
+
+                if(a-b > 0) options.push([a-b, a + " − " + b]);
+
+                if(b > 1) options.push([a*b, a + " × " + b]);
+
+                if(b > 1 && a % b === 0) options.push([a/b, a + " ÷ " + b]);
+
+                for(const [value, text] of options){
+
+                    const newSteps = steps.concat(text + " = " + value);
+
+                    consider(value, newSteps);
+
+                    // Inutile d'aller plus loin si on ne peut pas faire plus court
+                    if(best.diff === 0 && newSteps.length >= best.steps.length) continue;
+
+                    if(rest.length > 0){
+
+                        dfs(rest.concat(value), newSteps);
+                    }
+                }
+            }
+        }
+    }
+
+    dfs(numbers, []);
+
+    return best;
+}
+
+
+function showSolution(){
+
+    if(!currentGame){
+        return; // tirage pas encore terminé
+    }
+
+    const { numbers, target } = currentGame;
+
+    solutionEl.innerHTML = "Calcul en cours…";
+    solutionEl.classList.add("visible");
+
+    // Laisse le navigateur afficher le message avant le calcul
+    setTimeout(() => {
+
+        const best = solve(numbers, target);
+
+        let html = "";
+
+        if(best.diff === 0){
+
+            html += '<div class="verdict">Le compte est bon !</div>';
+
+        } else {
+
+            html += '<div class="verdict">Le compte n\'est pas possible. '
+                 +  'Le plus proche : ' + best.value
+                 +  ' (écart de ' + best.diff + ')</div>';
+        }
+
+        if(best.steps.length === 0){
+
+            html += "Une plaque donne directement " + best.value + ".";
+
+        } else {
+
+            html += best.steps.map(s => '<div class="step">' + s + '</div>').join("");
+        }
+
+        solutionEl.innerHTML = html;
+
+    }, 30);
+}
+
+
+/* =========================================================
+   PREMIER TIRAGE
+   ========================================================= */
+
+render();
+
+</script>
+
+</body>
+</html>

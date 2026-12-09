@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Des Chiffres et des Lettres</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    min-height:100vh;
+    background:
+        radial-gradient(circle at top,#091096,#0e0e0e);
+    font-family:Arial, Helvetica, sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+
+.game{
+    width:1200px;
+    max-width:95%;
+}
+
+.header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:40px;
+}
+
+.logo{
+    color:white;
+    font-size:42px;
+    font-weight:900;
+    text-transform:uppercase;
+    letter-spacing:2px;
+}
+
+.timer{
+    width:120px;
+    height:120px;
+    border-radius:50%;
+    background:#11164b;
+    border:6px solid white;
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+
+    color:white;
+    font-size:52px;
+    font-weight:bold;
+    transition:background .3s, border-color .3s;
+}
+
+/* chrono dans les 10 dernières secondes */
+.timer.urgent{
+    background:#8b0000;
+    border-color:#ff5555;
+}
+
+.subtitle{
+    text-align:center;
+    color:white;
+    font-size:24px;
+    letter-spacing:2px;
+    margin-bottom:30px;
+}
+
+.letters-board{
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    margin-bottom:40px;
+    flex-wrap:wrap;
+    min-height:100px;
+}
+
+.tile{
+    width:100px;
+    height:100px;
+    border-radius:12px;
+    background:radial-gradient(
+        circle at 30% 30%,
+        #FFFFFF 25%,
+        #FFFFFF 75%
+    );
+    color:black;
+    font-size:58px;
+    font-weight:900;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    text-shadow:2px 2px 4px rgba(0,0,0,.5);
+    box-shadow:
+        0 5px 20px rgba(0,0,0,.4),
+        inset 0 0 10px rgba(255,255,255,.4);
+    animation:flip .5s ease;
+}
+
+.controls{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:20px;
+    flex-wrap:wrap;
+}
+
+.control-box{
+    color:white;
+    font-size:20px;
+}
+
+select{
+    padding:10px;
+    border-radius:6px;
+    font-size:18px;
+    border:none;
+}
+
+button{
+    padding:15px 30px;
+    border:none;
+    border-radius:8px;
+    background:gold;
+    color:#003399;
+    font-size:18px;
+    font-weight:bold;
+    cursor:pointer;
+    transition:.2s;
+}
+
+button:hover{
+    transform:translateY(-2px);
+}
+
+/* panneau solution */
+.solution{
+    display:none;
+    max-width:800px;
+    margin:30px auto 0;
+    padding:20px 30px;
+    background:rgba(17,22,75,.9);
+    border:3px solid gold;
+    border-radius:12px;
+    color:white;
+    font-size:20px;
+    line-height:1.6;
+    text-align:center;
+}
+
+.solution.visible{
+    display:block;
+}
+
+.solution .verdict{
+    font-weight:bold;
+    color:gold;
+    font-size:24px;
+    margin-bottom:8px;
+}
+
+.solution .words{
+    font-size:26px;
+    font-weight:bold;
+    letter-spacing:1px;
+    margin-bottom:14px;
+}
+
+.solution .others{
+    font-size:18px;
+    opacity:.85;
+}
+
+@keyframes flip{
+    from{
+        transform:rotateY(180deg) scale(.5);
+        opacity:0;
+    }
+    to{
+        transform:rotateY(0) scale(1);
+        opacity:1;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+    <div class="header">
+        <div class="logo">
+            Des Chiffres et des Lettres
+        </div>
+
+        <div class="timer" id="timer">30</div>
+    </div>
+
+    <div class="subtitle">
+        TROUVEZ LE PLUS LONG MOT
+    </div>
+
+    <div class="letters-board" id="board"></div>
+
+    <div class="controls">
+
+        <div class="control-box">
+            Voyelles :
+            <select id="vowelCount">
+                <option value="3">3</option>
+                <option value="4" selected>4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+            </select>
+        </div>
+
+        <button onclick="newDraw()">Nouveau tirage</button>
+
+        <button onclick="showSolution()">Solution</button>
+
+    </div>
+
+    <div class="solution" id="solution"></div>
+
+</div>
+
+<!-- Lecteur audio invisible -->
+<audio id="music" preload="auto"></audio>
+
+<!-- Dictionnaire (fichier dictionnaire.js, dans le même dossier) -->
+<script src="dictionnaire.js"></script>
+
+<script>
+
+const vowels = [
+"A","A","A","A","A","A","A","A","A",
+"E","E","E","E","E","E","E","E","E","E","E","E","E","E","E",
+"I","I","I","I","I","I","I",
+"O","O","O","O","O","O",
+"U","U","U","U","U","U",
+"Y","Y"
+];
+
+const consonants = [
+"B","B",
+"C","C","C",
+"D","D","D",
+"F","F",
+"G","G",
+"H","H",
+"J","K",
+"L","L","L","L","L",
+"M","M","M",
+"N","N","N","N","N","N",
+"P","P",
+"Q",
+"R","R","R","R","R","R",
+"S","S","S","S","S","S",
+"T","T","T","T","T","T",
+"V","V",
+"W",
+"X","Z"
+];
+
+const DURATION = 30;
+
+let interval = null;        // chrono
+let pendingTimeouts = [];   // animations du tirage en cours (annulables)
+let timerRunning = false;   // vrai tant que le chrono tourne
+
+/* =========================
+   MUSIQUE
+   ========================= */
+
+const music = document.getElementById("music");
+
+// Si le navigateur bloque la lecture automatique (1er tirage au
+// chargement de la page), on relance la musique au premier clic/touche.
+function retryMusicOnInteraction(){
+
+    const retry = () => {
+
+        document.removeEventListener("click", retry);
+        document.removeEventListener("keydown", retry);
+
+        // Seulement si le chrono tourne encore
+        if(timerRunning){
+            music.play().catch(() => {});
+        }
+    };
+
+    document.addEventListener("click", retry, { once:true });
+    document.addEventListener("keydown", retry, { once:true });
+}
+
+function playRandomMusic(){
+
+    // Choisit aléatoirement musiquelettre1 ou musiquelettre2
+    const number = Math.floor(Math.random() * 2) + 1;
+
+    // Les fichiers sont dans le même dossier que le HTML
+    music.src = "musiquelettre" + number + ".mp3";
+
+    // On recommence depuis le début
+    music.currentTime = 0;
+
+    // Lance la musique
+    music.play().catch(error => {
+        console.log("Lecture audio impossible :", error);
+        retryMusicOnInteraction();
+    });
+}
+
+function stopMusic(){
+
+    music.pause();
+    music.currentTime = 0;
+}
+
+/* =========================
+   TIRAGE
+   ========================= */
+
+function shuffle(array){
+
+    for(let i=array.length-1;i>0;i--){
+
+        const j=Math.floor(Math.random()*(i+1));
+
+        [array[i],array[j]]=[array[j],array[i]];
+    }
+
+    return array;
+}
+
+function drawFromBag(bag){
+
+    const index=Math.floor(Math.random()*bag.length);
+
+    return bag.splice(index,1)[0];
+}
+
+function createLetters(){
+
+    const vowelCount =
+        parseInt(document.getElementById("vowelCount").value);
+
+    const consonantCount = 10-vowelCount;
+
+    const result=[];
+
+    const vowelBag=[...vowels];
+    const consonantBag=[...consonants];
+
+    for(let i=0;i<vowelCount;i++){
+        result.push(drawFromBag(vowelBag));
+    }
+
+    for(let i=0;i<consonantCount;i++){
+        result.push(drawFromBag(consonantBag));
+    }
+
+    return shuffle(result);
+}
+
+/* =========================
+   CHRONO
+   ========================= */
+
+const timerEl = document.getElementById("timer");
+
+function setTimerDisplay(value){
+
+    timerEl.textContent = value;
+    timerEl.classList.toggle("urgent", value <= 10 && value > 0);
+}
+
+function stopTimer(){
+
+    clearInterval(interval);
+    interval = null;
+    timerRunning = false;
+}
+
+function startTimer(){
+
+    stopTimer();
+
+    let value = DURATION;
+
+    setTimerDisplay(value);
+
+    timerRunning = true;
+
+    // Lance une musique aléatoire
+    playRandomMusic();
+
+    interval=setInterval(()=>{
+
+        value--;
+
+        setTimerDisplay(Math.max(value, 0));
+
+        if(value<=0){
+
+            stopTimer();
+
+            // La musique continue jusqu'à sa fin naturelle
+        }
+
+    },1000);
+}
+
+/* =========================
+   AFFICHAGE DES LETTRES
+   ========================= */
+
+// Programme une action et garde son identifiant pour pouvoir l'annuler
+function schedule(fn, delay){
+
+    pendingTimeouts.push(setTimeout(fn, delay));
+}
+
+function cancelPendingDraw(){
+
+    pendingTimeouts.forEach(clearTimeout);
+    pendingTimeouts = [];
+}
+
+function renderLetters(){
+
+    const board=document.getElementById("board");
+
+    board.innerHTML="";
+
+    // Tirage non disponible tant que l'animation n'est pas terminée
+    currentLetters = null;
+    hideSolution();
+
+    setTimerDisplay(DURATION);
+
+    const letters=createLetters();
+
+    letters.forEach((letter,index)=>{
+
+        schedule(()=>{
+
+            const tile=document.createElement("div");
+
+            tile.className="tile";
+
+            tile.textContent=letter;
+
+            board.appendChild(tile);
+
+            if(index===letters.length-1){
+
+                schedule(()=>{
+
+                    // Mémorise le tirage pour le solveur
+                    currentLetters = letters;
+
+                    // Le chrono et la musique commencent
+                    // après l'affichage de la dernière lettre
+                    startTimer();
+
+                },500);
+
+            }
+
+        },index*800);
+
+    });
+}
+
+/* =========================
+   NOUVEAU TIRAGE
+   ========================= */
+
+function newDraw(){
+
+    // Annule l'animation du tirage en cours (s'il y en a un)
+    cancelPendingDraw();
+
+    // Arrête le chrono et la musique du tirage précédent
+    stopTimer();
+    stopMusic();
+
+    renderLetters();
+}
+
+/* =========================
+   SOLVEUR
+   ========================= */
+
+let currentLetters = null;   // lettres du tirage une fois affichées
+
+const solutionEl = document.getElementById("solution");
+
+function hideSolution(){
+
+    solutionEl.classList.remove("visible");
+    solutionEl.innerHTML = "";
+}
+
+// Retire les accents : é → E, ç → C, œ → OE...
+function normalize(word){
+
+    return word
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/œ/g, "oe")
+        .replace(/æ/g, "ae")
+        .toUpperCase();
+}
+
+// Vrai si le mot peut être formé avec les lettres tirées
+// (chaque lettre utilisée au plus autant de fois qu'elle est tirée)
+function canForm(normWord, counts){
+
+    const used = {};
+
+    for(const ch of normWord){
+
+        used[ch] = (used[ch] || 0) + 1;
+
+        if(used[ch] > (counts[ch] || 0)) return false;
+    }
+
+    return true;
+}
+
+function findWords(letters){
+
+    const counts = {};
+
+    letters.forEach(l => counts[l] = (counts[l] || 0) + 1);
+
+    // byLength[n] = mots de n lettres réalisables
+    const byLength = {};
+
+    for(const word of DICTIONNAIRE.split(" ")){
+
+        const norm = normalize(word);
+
+        if(norm.length > letters.length) continue;
+
+        if(canForm(norm, counts)){
+
+            (byLength[norm.length] = byLength[norm.length] || []).push(word.toUpperCase());
+        }
+    }
+
+    return byLength;
+}
+
+function showSolution(){
+
+    if(!currentLetters){
+        return; // tirage pas encore terminé
+    }
+
+    if(typeof DICTIONNAIRE === "undefined"){
+
+        solutionEl.innerHTML = '<div class="verdict">Dictionnaire introuvable</div>'
+            + 'Place le fichier <b>dictionnaire.js</b> dans le même dossier que cette page.';
+        solutionEl.classList.add("visible");
+        return;
+    }
+
+    solutionEl.innerHTML = "Recherche en cours…";
+    solutionEl.classList.add("visible");
+
+    // Laisse le navigateur afficher le message avant le calcul
+    setTimeout(() => {
+
+        const byLength = findWords(currentLetters);
+
+        const lengths = Object.keys(byLength).map(Number).sort((a,b)=>b-a);
+
+        if(lengths.length === 0){
+
+            solutionEl.innerHTML = '<div class="verdict">Aucun mot trouvé</div>';
+            return;
+        }
+
+        const longest = lengths[0];
+
+        const top = byLength[longest].slice(0, 12);
+
+        let html = '<div class="verdict">Plus long mot : ' + longest + ' lettres</div>'
+                 + '<div class="words">' + top.join(" · ") + '</div>';
+
+        if(byLength[longest].length > top.length){
+
+            html += '<div class="others">… et ' + (byLength[longest].length - top.length)
+                  + ' autre(s) mot(s) de ' + longest + ' lettres</div>';
+        }
+
+        // Quelques mots de la longueur juste en dessous
+        if(lengths.length > 1){
+
+            const next = lengths[1];
+
+            html += '<div class="others">Avec ' + next + ' lettres : '
+                  + byLength[next].slice(0, 8).join(", ")
+                  + (byLength[next].length > 8 ? "…" : "") + '</div>';
+        }
+
+        solutionEl.innerHTML = html;
+
+    }, 30);
+}
+
+/* Premier tirage */
+renderLetters();
+
+</script>
+
+</body>
+</html>
